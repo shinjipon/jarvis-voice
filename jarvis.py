@@ -266,14 +266,19 @@ root.geometry("800x930")
 root.configure(bg="#04070d")
 root.resizable(False, False)
 
+# 表示フォント：丸ゴシック（M PLUS Rounded 1c）が入っていればそれを使い、無ければ游ゴシックUI
+import tkinter.font as tkfont
+_families = set(tkfont.families(root))
+UI_FONT = "M PLUS Rounded 1c" if "M PLUS Rounded 1c" in _families else "Yu Gothic UI"
+
 canvas = tk.Canvas(root, width=780, height=470, bg="#04070d", highlightthickness=0)
 canvas.pack(pady=8)
 
-status_label = tk.Label(root, text="起動中", font=("Yu Gothic UI", 24, "bold"), bg="#04070d", fg="#2e86ff")
+status_label = tk.Label(root, text="起動中", font=(UI_FONT, 24, "bold"), bg="#04070d", fg="#2e86ff")
 status_label.pack()
 
 # 会話ログ（吹き出し形式）：あなた＝右寄せ・青、ジャービス＝左寄せ・濃紺
-chat_log = tk.Text(root, width=86, height=13, font=("Yu Gothic UI", 12),
+chat_log = tk.Text(root, width=86, height=13, font=(UI_FONT, 12),
                    bg="#071120", fg="#e8f4ff", wrap="word",
                    relief="flat", padx=10, pady=8, state="disabled")
 chat_log.pack(pady=6)
@@ -284,9 +289,9 @@ chat_log.tag_configure("jarvis", justify="left", foreground="#e8f4ff",
                        background="#0f3a5c", spacing1=6, spacing3=6,
                        lmargin1=8, lmargin2=8, rmargin=180)
 chat_log.tag_configure("name_you", justify="right", foreground="#7fb6e8",
-                       font=("Yu Gothic UI", 9), rmargin=8)
+                       font=(UI_FONT, 9), rmargin=8)
 chat_log.tag_configure("name_jarvis", justify="left", foreground="#7fb6e8",
-                       font=("Yu Gothic UI", 9), lmargin1=8)
+                       font=(UI_FONT, 9), lmargin1=8)
 
 def show_log(who, text):
     chat_log.config(state="normal")
@@ -319,7 +324,7 @@ def tick():
     for (bx, by, dx, dy) in [(6, 6, 1, 1), (774, 6, -1, 1), (6, 464, 1, -1), (774, 464, -1, -1)]:
         canvas.create_line(bx, by, bx + 22 * dx, by, fill="#3fa7d6", width=1)
         canvas.create_line(bx, by, bx, by + 22 * dy, fill="#3fa7d6", width=1)
-    canvas.create_text(cx, 22, text="J . A . R . V . I . S", fill="#e8c832", font=("Yu Gothic UI", 13, "bold"))
+    canvas.create_text(cx, 22, text="J . A . R . V . I . S", fill="#e8c832", font=(UI_FONT, 13, "bold"))
     canvas.create_line(cx - 205, cy, cx + 205, cy, fill="#0d2c44")
     canvas.create_line(cx, cy - 205, cx, cy + 205, fill="#0d2c44")
     for i in range(120):
@@ -364,7 +369,7 @@ def tick():
             canvas.create_oval(px - 0.5, py - 0.5, px + 0.5, py + 0.5, fill=shades[i % 4] if tw > 0.3 else "#14507a", outline="")
     core = rc * 0.32
     canvas.create_oval(cx - core, cy - core, cx + core, cy + core, fill=color, outline="")
-    canvas.create_text(cx, cy, text="J", font=("Yu Gothic UI", 28, "bold"), fill="#04070d")
+    canvas.create_text(cx, cy, text="J", font=(UI_FONT, 28, "bold"), fill="#04070d")
     canvas.create_rectangle(14, 90, 186, 380, outline="#14507a")
     canvas.create_text(24, 104, anchor="w", text="STATUS", fill="#3fa7d6", font=("Consolas", 10, "bold"))
     canvas.create_text(24, 128, anchor="w", text="TIME", fill="#1e6d8f", font=("Consolas", 9))
@@ -372,7 +377,7 @@ def tick():
     lt = time.localtime()
     canvas.create_text(24, 178, anchor="w", text=time.strftime("%Y/%m/%d") + " (" + "月火水木金土日"[lt.tm_wday] + ")", fill="#9fc3e8", font=("Consolas", 11))
     canvas.create_text(24, 214, anchor="w", text="MODE", fill="#1e6d8f", font=("Consolas", 9))
-    canvas.create_text(24, 234, anchor="w", text=state, fill=color, font=("Yu Gothic UI", 13, "bold"))
+    canvas.create_text(24, 234, anchor="w", text=state, fill=color, font=(UI_FONT, 13, "bold"))
     canvas.create_text(24, 268, anchor="w", text="MIC LEVEL", fill="#1e6d8f", font=("Consolas", 9))
     canvas.create_rectangle(24, 284, 176, 298, outline="#14507a")
     lw = min(150, level / 32767 * 150)
