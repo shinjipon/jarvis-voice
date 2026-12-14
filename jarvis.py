@@ -29,7 +29,27 @@ VOLUME_THRESHOLD = 1200
 WAKE_WORDS = ("ジャービス", "ジャーヴィス", "経営者", "動物", "山岸", "エアビス")
 WAV_PATH = os.path.join(tempfile.gettempdir(), "jarvis_voice.wav")
 
-ui = {"state": "起動中", "heard": "", "reply": "", "done": False}
+ui = {"state": "起動中", "heard": "", "reply": "", "done": False, "log": []}
+
+# 聞き取りで化けやすい固有名詞の言い換え辞書（修正第1号）
+# 左＝聞き取られがちな形、右＝正しい形。新しい化け方を見つけたらここに足す。
+NAME_FIXES = {
+    "真人": "正人", "まさと": "正人", "マサト": "正人",
+    "雅人": "正人", "政人": "正人",
+    "真司": "シンジ", "慎司": "シンジ", "新次": "シンジ", "しんじ": "シンジ",
+    "シンジさん": "シンジ",
+    "じゃーびす": "ジャービス", "ジャビス": "ジャービス",
+}
+
+def fix_names(text):
+    for wrong, right in NAME_FIXES.items():
+        text = text.replace(wrong, right)
+    return text
+
+def add_log(who, text):
+    # 吹き出し表示用。画面への反映は tick() が拾って行う（別スレッドから直接触らない）
+    if text:
+        ui["log"].append((who, text))
 
 SPEAKER_ID = 13
 
@@ -67,7 +87,18 @@ def recognize(rec):
         r = sr.Recognizer()
         with sr.AudioFile(WAV_PATH) as source:
             audio = r.record(source)
-        return r.recognize_google(audio, language="ja-JP")
+        result = r.recognize_google(audio, language="ja-JP", show_all=True)
+        if not result:
+            return ""
+        alts = [a["transcript"] for a in result.get("alternative", []) if a.get("transcript")]
+        if not alts:
+            return ""
+        # 候補の中に呼びかけ・固有名詞らしい形があれば、それを優先する
+        keys = list(WAKE_WORDS) + list(NAME_FIXES.keys()) + ["正人", "シンジ", "ジャービス"]
+        for a in alts:
+            if any(k in a for k in keys):
+                return fix_names(a)
+        return fix_names(alts[0])
     except Exception:
         return ""
 
@@ -108,10 +139,13 @@ messages = [
 from anthropic import Anthropic
 client = Anthropic()
 
-SYSTEM_PROMPT = "あなたは音声アシスタント「ジャービス」です。日本語で、丁寧に短く答えてください。音声で読み上げられるので、記号や箇条書きは使わないでください。質問に参考データが付いている場合は、そのデータをもとに答えてください。ただし天気の1週間予報を聞かれたときは、1日分を1文にして7日分答えてください。"
+SYSTEM_PROMPT = "あなたは音声アシスタント「ジャービス」です。話し相手の名前はシンジです。「正人」はシンジの相棒であるAIの名前です。日本語で、丁寧に短く答えてください。音声で読み上げられるので、記号や箇条書きは使わないでください。質問に参考データが付いている場合は、そのデータをもとに答えてください。ただし天気の1週間予報を聞かれたときは、1日分を1文にして7日分答えてください。"
 messages = []
 
 def chat(user):
+    ui["heard"] = user
+    add_log("あなた", user)
+    ui["state"] = "考え中"
     if user == "exit" or (len(user) <= 8 and ("終了" in user or "おわり" in user or "バイバイ" in user)):
         speak("かしこまりました")
         return False
@@ -133,6 +167,7 @@ def chat(user):
     messages.append({"role": "assistant", "content": text})
     print("ジャービス:", text)
     ui["reply"] = text
+    add_log("ジャービス", text)
     speak(text)
     return True
 
@@ -227,7 +262,7 @@ RING_TEXT = "J.A.R.V.I.S · SYSTEM ONLINE · "
 
 root = tk.Tk()
 root.title("ジャービス")
-root.geometry("800x650")
+root.geometry("800x930")
 root.configure(bg="#04070d")
 root.resizable(False, False)
 
@@ -237,11 +272,32 @@ canvas.pack(pady=8)
 status_label = tk.Label(root, text="起動中", font=("Yu Gothic UI", 24, "bold"), bg="#04070d", fg="#2e86ff")
 status_label.pack()
 
-heard_label = tk.Label(root, text="", font=("Yu Gothic UI", 12), bg="#04070d", fg="#9fc3e8", wraplength=740)
-heard_label.pack(pady=3)
+# 会話ログ（吹き出し形式）：あなた＝右寄せ・青、ジャービス＝左寄せ・濃紺
+chat_log = tk.Text(root, width=86, height=13, font=("Yu Gothic UI", 12),
+                   bg="#071120", fg="#e8f4ff", wrap="word",
+                   relief="flat", padx=10, pady=8, state="disabled")
+chat_log.pack(pady=6)
+chat_log.tag_configure("you", justify="right", foreground="#d6ecff",
+                       background="#14406b", spacing1=6, spacing3=6,
+                       lmargin1=180, lmargin2=180, rmargin=8)
+chat_log.tag_configure("jarvis", justify="left", foreground="#e8f4ff",
+                       background="#0f3a5c", spacing1=6, spacing3=6,
+                       lmargin1=8, lmargin2=8, rmargin=180)
+chat_log.tag_configure("name_you", justify="right", foreground="#7fb6e8",
+                       font=("Yu Gothic UI", 9), rmargin=8)
+chat_log.tag_configure("name_jarvis", justify="left", foreground="#7fb6e8",
+                       font=("Yu Gothic UI", 9), lmargin1=8)
 
-reply_label = tk.Label(root, text="", font=("Yu Gothic UI", 12), bg="#04070d", fg="#e8f4ff", wraplength=740)
-reply_label.pack(pady=2)
+def show_log(who, text):
+    chat_log.config(state="normal")
+    if who == "あなた":
+        chat_log.insert("end", who + "\n", "name_you")
+        chat_log.insert("end", " " + text + " \n", "you")
+    else:
+        chat_log.insert("end", who + "\n", "name_jarvis")
+        chat_log.insert("end", " " + text + " \n", "jarvis")
+    chat_log.config(state="disabled")
+    chat_log.see("end")
 
 closing = {"flag": False}
 hist = {"wave": []}
@@ -354,10 +410,9 @@ def tick():
     canvas.create_rectangle(661, 343, 661 + mem * 0.94, 351, fill="#2e86ff", outline="")
     canvas.create_text(604, 368, anchor="w", text="VOICE: AOYAMA RYUSEI", fill="#1e6d8f", font=("Consolas", 8))
     status_label.config(text=state, fg=color)
-    if ui["heard"]:
-        heard_label.config(text="あなた： " + ui["heard"])
-    if ui["reply"]:
-        reply_label.config(text="ジャービス： " + ui["reply"])
+    while ui["log"]:
+        who, text = ui["log"].pop(0)
+        show_log(who, text)
     if ui["done"] and not closing["flag"]:
         closing["flag"] = True
         root.after(1800, root.destroy)
