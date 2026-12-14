@@ -44,10 +44,15 @@ NAME_FIXES = {
     "ジャズ": "ジャービス", "ジャビ": "ジャービス",
 }
 
+import re
+# 「ジャービス」に聞こえる音の並びをまとめて本名に寄せる（修正第6号）
+# 辞書で追いかける方式では新しい化け方に追いつかないため、音のパターンで拾う
+JARVIS_PATTERN = re.compile(r"ジャ[ー]?[ヴビバ][ィァ]?[スズ]|ジャビ|ジャズ")
+
 def fix_names(text):
     for wrong, right in NAME_FIXES.items():
         text = text.replace(wrong, right)
-    return text
+    return JARVIS_PATTERN.sub("ジャービス", text)
 
 def add_log(who, text):
     # 吹き出し表示用。画面への反映は tick() が拾って行う（別スレッドから直接触らない）
@@ -83,6 +88,17 @@ def speak(text):
 
 def recognize(rec):
     try:
+        # 前後の無音を切り取る（修正第6号）：単体の短い呼びかけが無音に埋もれて認識されない対策
+        mono = rec[:, 0]
+        peak0 = abs(mono).max()
+        if peak0 > 0:
+            step = 4800
+            loud = [i for i in range(0, len(mono), step)
+                    if abs(mono[i:i + step]).max() >= peak0 * 0.1]
+            if loud:
+                start = max(0, loud[0] - step)
+                end = min(len(rec), loud[-1] + step * 2)
+                rec = rec[start:end]
         peak = abs(rec).max()
         if peak > 0:
             rec = (rec * (30000 / peak)).astype("int16")
@@ -99,7 +115,7 @@ def recognize(rec):
         # 候補の中に呼びかけ・固有名詞らしい形があれば、それを優先する
         keys = list(WAKE_WORDS) + list(NAME_FIXES.keys()) + ["正人", "シンジ", "ジャービス"]
         for a in alts:
-            if any(k in a for k in keys):
+            if any(k in a for k in keys) or JARVIS_PATTERN.search(a.replace(" ", "")):
                 return fix_names(a)
         return fix_names(alts[0])
     except Exception:
@@ -226,6 +242,7 @@ def run_jarvis():
         seg = get_segment()
         text = recognize(seg)
         if not text:
+            print("（聞き取り失敗：声は届いたが言葉にできなかった）")
             continue
         print("（聞き取り）", text)
         hit = ""
