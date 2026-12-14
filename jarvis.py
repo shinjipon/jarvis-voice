@@ -281,7 +281,7 @@ status_label = tk.Label(root, text="起動中", font=(UI_FONT, 24, "bold"), bg="
 status_label.pack()
 
 # 会話ログ（吹き出し形式）：あなた＝右寄せ・青、ジャービス＝左寄せ・濃紺
-chat_log = tk.Text(root, width=86, height=13, font=(UI_FONT, 12),
+chat_log = tk.Text(root, width=68, height=11, font=(UI_FONT, 15),
                    bg="#071120", fg="#e8f4ff", wrap="word",
                    relief="flat", padx=10, pady=8, state="disabled")
 chat_log.pack(pady=6)
@@ -292,9 +292,9 @@ chat_log.tag_configure("jarvis", justify="left", foreground="#e8f4ff",
                        background="#0f3a5c", spacing1=6, spacing3=6,
                        lmargin1=8, lmargin2=8, rmargin=180)
 chat_log.tag_configure("name_you", justify="right", foreground="#7fb6e8",
-                       font=(UI_FONT, 9), rmargin=8)
+                       font=(UI_FONT, 11), rmargin=8)
 chat_log.tag_configure("name_jarvis", justify="left", foreground="#7fb6e8",
-                       font=(UI_FONT, 9), lmargin1=8)
+                       font=(UI_FONT, 11), lmargin1=8)
 
 def show_log(who, text):
     chat_log.config(state="normal")
